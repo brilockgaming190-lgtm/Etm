@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Escape The Mansion 2D</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+        
+        html, body { 
+            background-color: #000; 
+            color: #fff; 
+            font-family: system-ui, -apple-system, sans-serif; 
+            overflow: hidden; 
+            width: 100vw; 
+            height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            overscroll-behavior: none;
+            overscroll-behavior-y: none;
+            touch-action: none;
+            position: fixed;
+        }
+
+        #game-box { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; background: #000; border: 2px solid #333; overflow: hidden; }
+        canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+        #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; z-index: 5; }
+        .hud { font-size: 13px; font-weight: bold; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 4px; border: 1px solid #444; }
+        #msg { align-self: center; color: #ff3333; font-size: 15px; font-weight: bold; background: rgba(0,0,0,0.85); padding: 8px 16px; border-radius: 20px; border: 1px solid #ff3333; display: none; text-align: center; }
+        #controls { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        .dpad { position: absolute; bottom: 15px; left: 15px; width: 130px; height: 130px; pointer-events: auto; }
+        .btn { position: absolute; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.3); color: #fff; font-size: 18px; font-weight: bold; display: flex; justify-content: center; align-items: center; border-radius: 8px; touch-action: none; }
+        .btn:active { background: rgba(255, 68, 68, 0.5); }
+        .btn-u { top: 0; left: 45px; width: 40px; height: 40px; }
+        .btn-d { bottom: 0; left: 45px; width: 40px; height: 40px; }
+        .btn-l { top: 45px; left: 0; width: 40px; height: 40px; }
+        .btn-r { top: 45px; right: 0; width: 40px; height: 40px; }
+        
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; pointer-events: auto; text-align: center; }
+        .screen h1 { font-size: 22px; color: #ff3333; margin-bottom: 12px; letter-spacing: 1px; }
+        .screen p { font-size: 13px; margin-bottom: 12px; color: #ccc; }
+        .setting-label { font-size: 11px; font-weight: bold; color: #aaa; text-transform: uppercase; margin-bottom: 6px; }
+        
+        .menu-list { display: flex; flex-direction: column; gap: 8px; width: 220px; max-height: 250px; overflow-y: auto; padding: 4px; }
+        .main-btn { padding: 8px 16px; font-size: 13px; font-weight: bold; background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; cursor: pointer; text-transform: uppercase; transition: background 0.2s; }
+        .main-btn:active, .main-btn:hover { background: #ff3333; color: #000; border-color: #ff3333; }
+        .main-btn.disabled { opacity: 0.5; background: #111; color: #666; border-color: #333; cursor: not-allowed; }
+        .main-btn.disabled:hover { background: #111; color: #666; border-color: #333; }
+        
+        .mode-container { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
+        
+        .mode-wrapper { display: flex; flex-direction: column; align-items: center; }
+        .star-badge { font-size: 12px; height: 14px; color: #ffd700; font-weight: bold; visibility: hidden; }
+        .star-badge.visible { visibility: visible; }
+
+        .mode-btn { padding: 6px 10px; font-size: 11px; font-weight: bold; background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+        .mode-btn.selected { background: #ff3333; color: #000; border-color: #ff3333; }
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        .start-btn { padding: 10px 20px; font-size: 13px; background: #4CAF50; color: #fff; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; }
+        .back-btn { padding: 8px 16px; font-size: 11px; background: #444; color: #fff; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px; }
+        
+        .fullscreen-btn { 
+            position: fixed; 
+            top: 10px; 
+            right: 10px; 
+            padding: 6px 10px; 
+            font-size: 11px; 
+            font-weight: bold; 
+            background: rgba(0,0,0,0.6); 
+            color: #fff; 
+            border: 1px solid #555; 
+            border-radius: 4px; 
+            z-index: 100; 
+            cursor: pointer; 
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<button class="fullscreen-btn" id="fs-btn" onclick="toggleFullscreen()">fullscreen ⛶</button>
+
+<div id="game-box">
+    <canvas id="canvas" width="800" height="450"></canvas>
+    
+    <div id="ui">
+        <div style="display:flex; justify-content:space-between; width: 100%;">
+            <div class="hud" id="inv-hud">Inventory: Empty</div>
+            <div class="hud" id="diff-hud">Mode: Easy</div>
+        </div>
+        <div id="msg"></div>
+    </div>
+
+    <div id="controls">
+        <div class="dpad">
+            <div class="btn btn-u" id="btn-w">▲</div>
+            <div class="btn btn-l" id="btn-a">◄</div>
+            <div class="btn btn-d" id="btn-s">▼</div>
+            <div class="btn btn-r" id="btn-r">►</div>
+        </div>
+    </div>
+
+    <!-- 1. Main Menu -->
+    <div id="main-menu" class="screen">
+        <h1>ESCAPE THE MANSION 2D</h1>
+        <div class="menu-list">
+            <button class="main-btn" onclick="openScreen('maps-screen')">PLAY</button>
+            <button class="main-btn" onclick="openScreen('options-screen')">OPTIONS</button>
+            <button class="main-btn" onclick="openScreen('credits-screen')">CREDITS</button>
+            <button class="main-btn" onclick="quitGame()">QUIT GAME</button>
+        </div>
+    </div>
+
+    <!-- 2. Maps Selection -->
+    <div id="maps-screen" class="screen hidden">
+        <h1>SELECT MAP</h1>
+        <p style="color: #ffd700; font-weight: bold;" id="total-stars-hud">Total Stars: ⭐ 0</p>
+        <div class="menu-list">
+            <button class="main-btn" onclick="selectMap('Map 1')">MAP 1</button>
+            <button class="main-btn" id="map2-btn" onclick="selectMap('Map 2')">MAP 2 (3 ⭐)</button>
+            <button class="main-btn" id="map3-btn" onclick="selectMap('Map 3')">MAP 3 (LASER) (6 ⭐)</button>
+            <button class="main-btn" id="map4-btn" onclick="selectMap('Map 4')">MAP 4 (LABYRINTH) (10 ⭐)</button>
+        </div>
+        <button class="back-btn" onclick="openScreen('main-menu')">◄ BACK</button>
+    </div>
+
+    <!-- 3. Difficulty Selection -->
+    <div id="difficulty-screen" class="screen hidden">
+        <h1 id="selected-map-title">MAP 1</h1>
+        <div class="setting-label">Select Difficulty</div>
+        <div class="mode-container">
+            <div class="mode-wrapper">
+                <span class="star-badge" id="star-easy">⭐</span>
+                <button class="mode-btn selected" id="m-easy" onclick="selectDifficulty('easy')">EASY</button>
+            </div>
+            <div class="mode-wrapper">
+                <span class="star-badge" id="star-normal">⭐</span>
+                <button class="mode-btn" id="m-normal" onclick="selectDifficulty('normal')">NORMAL</button>
+            </div>
+            <div class="mode-wrapper">
+                <span class="star-badge" id="star-hard">⭐</span>
+                <button class="mode-btn" id="m-hard" onclick="selectDifficulty('hard')">HARD</button>
+            </div>
+            <div class="mode-wrapper">
+                <span class="star-badge" id="star-extreme">⭐</span>
+                <button class="mode-btn" id="m-extreme" onclick="selectDifficulty('extreme')">EXTREME</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="startGame()">START GAME</button>
+        <button class="back-btn" onclick="openScreen('maps-screen')">◄ BACK</button>
+    </div>
+
+    <!-- 4. Options Screen -->
+    <div id="options-screen" class="screen hidden">
+        <h1>OPTIONS</h1>
+        <div class="setting-label">Select FPS Limit</div>
+        <div class="mode-container">
+            <button class="mode-btn" id="fps-30" onclick="selectFPS(30)">30 FPS</button>
+            <button class="mode-btn selected" id="fps-60" onclick="selectFPS(60)">60 FPS</button>
+            <button class="mode-btn" id="fps-120" onclick="selectFPS(120)">120 FPS</button>
+        </div>
+        <button class="back-btn" onclick="openScreen('main-menu')">◄ BACK</button>
+    </div>
+
+    <!-- 5. Credits Screen -->
+    <div id="credits-screen" class="screen hidden">
+        <h1>CREDITS</h1>
+        <p style="font-size: 16px; color: #ff3333; font-weight: bold;">Game By: TheBombOfCreatings (TBOC)</p>
+        <button class="back-btn" onclick="openScreen('main-menu')">◄ BACK</button>
+    </div>
+
+    <!-- 6. Lose Screen -->
+    <div id="lose-screen" class="screen hidden">
+        <h1 id="lose-msg">YOU WERE CAUGHT!</h1>
+        <div class="btn-group">
+            <button class="start-btn" onclick="resetGame()">PLAY AGAIN</button>
+            <button class="main-btn" onclick="openScreen('main-menu')">MAIN MENU</button>
+        </div>
+    </div>
+
+    <!-- 7. Win Screen -->
+    <div id="win-screen" class="screen hidden">
+        <h1 style="color:#44ff44;">YOU ESCAPED! WIN!</h1>
+        <div class="btn-group">
+            <button class="start-btn" onclick="resetGame()">PLAY AGAIN</button>
+            <button class="main-btn" onclick="openScreen('main-menu')">MAIN MENU</button>
+        </div>
+    </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
